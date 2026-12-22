@@ -93,11 +93,11 @@ namespace tritonai::gkc {
 
             // Activate the brake during emergency
             if(!emergencyActive) {
-                m_Packet.throttle = 0.0;
-                m_Packet.steering = 0.0;
-                m_Packet.brake = EMERGENCY_BRAKE_PRESSURE;
-                m_Packet.is_active = emergencyActive;
-                m_Packet.publish(*m_Sub);
+                // m_Packet.throttle = 0.0;
+                // m_Packet.steering = 0.0;
+                // m_Packet.brake = EMERGENCY_BRAKE_PRESSURE;
+                // m_Packet.is_active = emergencyActive;
+                // m_Packet.publish(*m_Sub);
                 continue;
             }
 
@@ -143,32 +143,30 @@ namespace tritonai::gkc {
                             std::abs(100 * Map.Normalize(busData[ELRS_STEERING])) <= 5);
 
             if (isAllZero) {
-                m_Packet.throttle = 0.0;
-                m_Packet.steering = 0.0;
-                m_Packet.brake = 0.0;
-                m_Packet.is_active = emergencyActive;
-                m_Packet.autonomy_mode = Map.GetAutonomyMode(busData[ELRS_TRI_SWITCH_RIGHT]);
-                m_Packet.publish(*m_Sub);
+                // m_Packet.throttle = 0.0;
+                // m_Packet.steering = 0.0;
+                // m_Packet.brake = 0.0;
+                // m_Packet.is_active = emergencyActive;
+                // m_Packet.autonomy_mode = Map.GetAutonomyMode(busData[ELRS_TRI_SWITCH_RIGHT]);
+                // m_Packet.publish(*m_Sub);
                 continue;
             }
 
             m_CurrentThrottle = Map.Throttle(busData[ELRS_THROTTLE]);
-            m_Packet.throttle = m_CurrentThrottle * Map.ThrottleRatio(busData[ELRS_RATIO_THROTTLE]);
-            m_Packet.brake = 0.0; // TODO: Implement brake
-            m_Packet.steering = Map.Steering(busData[ELRS_STEERING]);
-            m_Packet.autonomy_mode = Map.GetAutonomyMode(busData[ELRS_TRI_SWITCH_RIGHT]);
-            m_Packet.is_active = emergencyActive;
+            // m_Packet.throttle = m_CurrentThrottle * Map.ThrottleRatio(busData[ELRS_RATIO_THROTTLE]);
+            // m_Packet.brake = 0.0; // TODO: Implement brake
+            // m_Packet.steering = Map.Steering(busData[ELRS_STEERING]);
+            // m_Packet.autonomy_mode = Map.GetAutonomyMode(busData[ELRS_TRI_SWITCH_RIGHT]);
+            // m_Packet.is_active = emergencyActive;
 
             m_IsReady = true;
-            m_Packet.publish(*m_Sub);
+            // m_Packet.publish(*m_Sub);
         }
     }
 
-    RCController::RCController(GkcPacketSubscriber* sub, ILogger* logger)
+    RCController::RCController(ILogger* logger)
         : Watchable(DEFAULT_RC_CONTROLLER_POLL_INTERVAL_MS, DEFAULT_RC_CONTROLLER_POLL_LOST_TOLERANCE_MS, "RCController"),
         m_Receiver(REMOTE_UART_RX_PIN, REMOTE_UART_TX_PIN),
-        m_Packet{},
-        m_Sub(sub),
         m_Logger(logger),
 #ifdef ENABLE_USB_PASSTHROUGH
         m_Joystick(true),
@@ -183,7 +181,7 @@ namespace tritonai::gkc {
     }
 
     void RCController::WatchdogCallback() {
-        m_Logger->SendLog(LogPacket::Severity::FATAL, "RCController watchdog triggered");
+        m_Logger->SendLog(Logger::Severity::FATAL, "RCController watchdog triggered");
         NVIC_SystemReset();
     }
 

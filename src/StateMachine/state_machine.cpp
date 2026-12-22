@@ -10,27 +10,27 @@
 
 namespace tritonai::gkc {
 
-    GkcStateMachine::GkcStateMachine() : m_State(GkcLifecycle::Uninitialized) {
+    GkcStateMachine::GkcStateMachine() : m_State(GkcLifecycle::UNINITIALIZED) {
         CommonChecks();
     }
 
     StateTransitionResult GkcStateMachine::Initialize() {
-        if (m_State != GkcLifecycle::Uninitialized) {
+        if (m_State != GkcLifecycle::UNINITIALIZED) {
             return StateTransitionResult::FAILURE_INVALID_TRANSITION;
         }
         
-        m_State = GkcLifecycle::Initializing;
+        m_State = GkcLifecycle::INITIALIZING;
         const auto result = OnInitialize(m_State);
         
         switch (result) {
         case StateTransitionResult::SUCCESS:
-            m_State = GkcLifecycle::Inactive;
+            m_State = GkcLifecycle::INACTIVE;
             break;
         case StateTransitionResult::EMERGENCY_STOP:
-            m_State = GkcLifecycle::Emergency;
+            m_State = GkcLifecycle::EMERGENCY;
             break;
         default:
-            m_State = GkcLifecycle::Uninitialized;
+            m_State = GkcLifecycle::UNINITIALIZED;
             break;
         }
         
@@ -39,7 +39,7 @@ namespace tritonai::gkc {
     }
 
     StateTransitionResult GkcStateMachine::Deactivate() {
-        if (m_State != GkcLifecycle::Active) {
+        if (m_State != GkcLifecycle::ACTIVE) {
             return StateTransitionResult::FAILURE_INVALID_TRANSITION;
         }
         
@@ -47,13 +47,13 @@ namespace tritonai::gkc {
         
         switch (result) {
         case StateTransitionResult::SUCCESS:
-            m_State = GkcLifecycle::Inactive;
+            m_State = GkcLifecycle::INACTIVE;
             break;
         case StateTransitionResult::EMERGENCY_STOP:
-            m_State = GkcLifecycle::Emergency;
+            m_State = GkcLifecycle::EMERGENCY;
             break;
         default:
-            m_State = GkcLifecycle::Active;
+            m_State = GkcLifecycle::ACTIVE;
             break;
         }
         
@@ -62,7 +62,7 @@ namespace tritonai::gkc {
     }
 
     StateTransitionResult GkcStateMachine::Activate() {
-        if (m_State != GkcLifecycle::Inactive) {
+        if (m_State != GkcLifecycle::INACTIVE) {
             return StateTransitionResult::FAILURE_INVALID_TRANSITION;
         }
         
@@ -70,13 +70,13 @@ namespace tritonai::gkc {
         
         switch (result) {
         case StateTransitionResult::SUCCESS:
-            m_State = GkcLifecycle::Active;
+            m_State = GkcLifecycle::ACTIVE;
             break;
         case StateTransitionResult::EMERGENCY_STOP:
-            m_State = GkcLifecycle::Emergency;
+            m_State = GkcLifecycle::EMERGENCY;
             break;
         default:
-            m_State = GkcLifecycle::Inactive;
+            m_State = GkcLifecycle::INACTIVE;
             break;
         }
         
@@ -85,12 +85,12 @@ namespace tritonai::gkc {
     }
 
     StateTransitionResult GkcStateMachine::EmergencyStop() {
-        if (m_State == GkcLifecycle::Uninitialized) {
+        if (m_State == GkcLifecycle::UNINITIALIZED) {
             return StateTransitionResult::FAILURE_INVALID_TRANSITION;
         }
         
-        if (m_State != GkcLifecycle::Emergency) {
-            m_State = GkcLifecycle::Emergency;
+        if (m_State != GkcLifecycle::EMERGENCY) {
+            m_State = GkcLifecycle::EMERGENCY;
             return EmergencyStop();
         }
         
@@ -98,12 +98,12 @@ namespace tritonai::gkc {
         
         switch (result) {
         case StateTransitionResult::SUCCESS:
-            m_State = GkcLifecycle::Inactive;
+            m_State = GkcLifecycle::INACTIVE;
             break;
         case StateTransitionResult::ERROR:
             NVIC_SystemReset();
         default:
-            m_State = GkcLifecycle::Emergency;
+            m_State = GkcLifecycle::EMERGENCY;
             break;
         }
         
@@ -112,19 +112,19 @@ namespace tritonai::gkc {
     }
 
     StateTransitionResult GkcStateMachine::Reinitialize() {
-        if (m_State != GkcLifecycle::Uninitialized) {
+        if (m_State != GkcLifecycle::UNINITIALIZED) {
             return StateTransitionResult::FAILURE_INVALID_TRANSITION;
         }
         
-        m_State = GkcLifecycle::Initializing;
+        m_State = GkcLifecycle::INITIALIZING;
         const auto result = OnReinitialize(m_State);
         
         switch (result) {
         case StateTransitionResult::SUCCESS:
-            m_State = GkcLifecycle::Inactive;
+            m_State = GkcLifecycle::INACTIVE;
             break;
         default:
-            m_State = GkcLifecycle::Uninitialized;
+            m_State = GkcLifecycle::UNINITIALIZED;
             break;
         }
         
@@ -137,7 +137,7 @@ namespace tritonai::gkc {
     }
 
     void GkcStateMachine::CommonChecks() {
-        if (m_State == GkcLifecycle::Active)
+        if (m_State == GkcLifecycle::ACTIVE)
             m_Led = 0;
         else
             m_Led = 1;

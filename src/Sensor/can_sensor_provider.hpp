@@ -37,7 +37,7 @@ namespace tritonai::gkc {
          * @brief Populate sensor packet with CAN-based sensor readings
          * @param pkt Packet to populate with steering angle and other CAN data
          */
-        void PopulateReading(SensorGkcPacket& pkt) override;
+        // void PopulateReading(SensorGkcPacket& pkt) override;
         
         /**
          * @brief Get the current steering angle from CAN feedback

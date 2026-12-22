@@ -172,7 +172,7 @@ Our codebase uses several key interface patterns:
 ```cpp
 class ILogger {
 public:
-    virtual void SendLog(const LogPacket::Severity& severity,
+    virtual void SendLog(const Logger::Severity& severity,
                          const std::string& what) = 0;
 };
 ```
@@ -277,7 +277,7 @@ namespace tritonai::gkc {
          * @brief Get the latest sensor readings
          * @return Reference to current sensor packet
          */
-        const SensorGkcPacket& GetPacket() const { return m_Packet; }
+        // const SensorGkcPacket& GetPacket() const { return m_Packet; }
 
     protected:
         void SensorPollThreadImpl();
@@ -285,7 +285,7 @@ namespace tritonai::gkc {
 
     private:
         ILogger* m_Logger;
-        SensorGkcPacket m_Packet{};
+        // SensorGkcPacket m_Packet{};
         std::vector<ISensorProvider*> m_Providers{};
         Mutex m_ProvidersLock;
         Thread m_SensorPollThread{osPriorityNormal, OS_STACK_SIZE, nullptr, "sensor_poll_thread"};
@@ -312,12 +312,12 @@ namespace tritonai::gkc {
           m_Logger(logger) 
     {
         m_SensorPollThread.start(callback(this, &SensorReader::SensorPollThreadImpl));
-        m_Logger->SendLog(LogPacket::Severity::INFO, "SensorReader initialized");
+        m_Logger->SendLog(Logger::Severity::INFO, "SensorReader initialized");
         Attach(callback(this, &SensorReader::WatchdogCallback));
     }
 
     void SensorReader::WatchdogCallback() {
-        m_Logger->SendLog(LogPacket::Severity::FATAL, "SensorReader timeout detected");
+        m_Logger->SendLog(Logger::Severity::FATAL, "SensorReader timeout detected");
         NVIC_SystemReset();
     }
 

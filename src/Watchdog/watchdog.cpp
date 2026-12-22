@@ -40,7 +40,7 @@ namespace tritonai::gkc {
     }
 
     void Watchdog::WatchdogCallback() {
-        m_Logger->SendLog(LogPacket::Severity::FATAL, "Watchdog timeout detected");
+        m_Logger->SendLog(Logger::Severity::FATAL, "Watchdog timeout detected");
         NVIC_SystemReset();
     }
 
@@ -48,7 +48,7 @@ namespace tritonai::gkc {
         static auto lastTime = Kernel::Clock::now();
         while (true) {
             if (IsActivated()) {
-                // m_Logger->SendLog(LogPacket::Severity::DEBUG, "Watchdog checking components");
+                // m_Logger->SendLog(Logger::Severity::DEBUG, "Watchdog checking components");
 
                 auto timeElapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                     Kernel::Clock::now() - lastTime);
@@ -67,7 +67,7 @@ namespace tritonai::gkc {
                             entry.second += timeElapsedMs.count();
                             
                             if (entry.second > entry.first->GetMaxInactivityLimitMs()) {
-                                m_Logger->SendLog(LogPacket::Severity::FATAL, 
+                                m_Logger->SendLog(Logger::Severity::FATAL, 
                                                 "Watchdog triggered for " + entry.first->GetName());
                                 entry.first->WatchdogTrigger();
                             }

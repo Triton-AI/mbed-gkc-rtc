@@ -20,7 +20,7 @@ namespace tritonai::gkc {
                     "SensorReader"),
         m_Logger(logger) {
         m_SensorPollThread.start(callback(this, &SensorReader::SensorPollThreadImpl));
-        m_Logger->SendLog(LogPacket::Severity::INFO, "SensorReader initialized");
+        m_Logger->SendLog(Logger::Severity::INFO, "SensorReader initialized");
         Attach(callback(this, &SensorReader::WatchdogCallback));
     }
 
@@ -29,7 +29,8 @@ namespace tritonai::gkc {
             m_ProvidersLock.lock();
             for (auto& provider : m_Providers) {
                 if (provider->IsReady()) {
-                    provider->PopulateReading(m_Packet);
+                    // TODO: Add back populate reading into packet functionality. And across implementations.
+                    // provider->PopulateReading(m_Packet);
                 }
             }
             m_ProvidersLock.unlock();
@@ -52,7 +53,7 @@ namespace tritonai::gkc {
     }
 
     void SensorReader::WatchdogCallback() {
-        m_Logger->SendLog(LogPacket::Severity::FATAL, "SensorReader Timeout detected");
+        m_Logger->SendLog(Logger::Severity::FATAL, "SensorReader Timeout detected");
         NVIC_SystemReset();
     }
 

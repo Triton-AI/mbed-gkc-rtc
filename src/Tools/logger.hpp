@@ -7,10 +7,18 @@
 
 #pragma once
 
-#include "tai_gokart_packet/gkc_packets.hpp"
 #include <string>
 
 namespace tritonai::gkc {
+    namespace Logger {
+        enum Severity {
+            FATAL = 0,
+            ERROR = 1,
+            WARNING = 2,
+            INFO = 3,
+            DEBUG = 4
+        };
+    }
 
     /**
      * @brief Logger interface
@@ -24,7 +32,7 @@ namespace tritonai::gkc {
         /**
          * @brief Sends a log packet with the given severity and message
          */
-        virtual void SendLog(const LogPacket::Severity& severity,
+        virtual void SendLog(const Logger::Severity& severity,
                              const std::string& what) = 0;
     };
 

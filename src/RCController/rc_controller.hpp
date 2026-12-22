@@ -10,7 +10,6 @@
 #include "config.hpp"
 #include "math.h"
 #include "elrs_receiver.hpp"
-#include "tai_gokart_packet/gkc_packets.hpp"
 #include "Watchdog/watchable.hpp"
 #include "Tools/logger.hpp"
 #include <Thread.h>
@@ -21,6 +20,12 @@ extern bool g_PassthroughEnabled;
 #endif
 
 namespace tritonai::gkc {
+
+    enum AutonomyMode {
+        MANUAL = 0,
+        AUTONOMOUS = 1,
+        AUTONOMOUS_OVERRIDE = 2
+    };
 
     struct Translation
     {
@@ -41,13 +46,8 @@ namespace tritonai::gkc {
     class RCController : public Watchable
     {
     public:
-        explicit RCController(GkcPacketSubscriber* sub, ILogger* logger);
-        
-        const RCControlGkcPacket& GetPacket() {
-            m_IsReady = false;
-            return m_Packet;
-        }
-        
+        explicit RCController(ILogger* logger);
+                
 #ifdef ENABLE_USB_PASSTHROUGH
         bool GetIndicatorState() const;
         bool IsUSBConnected() const { return m_USBConnected; }
@@ -61,8 +61,6 @@ namespace tritonai::gkc {
 
     private:
         elrc_receiver m_Receiver;
-        RCControlGkcPacket m_Packet{};
-        GkcPacketSubscriber* m_Sub;
         ILogger* m_Logger;
 #ifdef ENABLE_USB_PASSTHROUGH
         USBJoystick m_Joystick;

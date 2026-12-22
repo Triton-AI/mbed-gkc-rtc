@@ -8,8 +8,6 @@
 #pragma once
 
 #include "config.hpp"
-#include "Comm/comm.hpp"
-#include "tai_gokart_packet/gkc_packet_subscriber.hpp"
 #include "Watchdog/watchdog.hpp"
 #include "Sensor/sensor_reader.hpp"
 #include "Actuation/actuation_controller.hpp"
@@ -22,7 +20,6 @@
 namespace tritonai::gkc {
 
     class Controller :
-        public GkcPacketSubscriber,
         public Watchable,
         public ILogger,
         public GkcStateMachine
@@ -35,25 +32,25 @@ namespace tritonai::gkc {
 
     protected:
         // GkcPacketSubscriber API
-        void packet_callback(const Handshake1GkcPacket& packet);
-        void packet_callback(const Handshake2GkcPacket& packet);
-        void packet_callback(const GetFirmwareVersionGkcPacket& packet);
-        void packet_callback(const FirmwareVersionGkcPacket& packet);
-        void packet_callback(const ResetRTCGkcPacket& packet);
-        void packet_callback(const HeartbeatGkcPacket& packet);
-        void packet_callback(const ConfigGkcPacket& packet);
-        void packet_callback(const StateTransitionGkcPacket& packet);
-        void packet_callback(const ControlGkcPacket& packet);
-        void packet_callback(const SensorGkcPacket& packet);
-        void packet_callback(const Shutdown1GkcPacket& packet);
-        void packet_callback(const Shutdown2GkcPacket& packet);
-        void packet_callback(const LogPacket& packet);
-        void packet_callback(const RCControlGkcPacket& packet);
+        // void packet_callback(const Handshake1GkcPacket& packet);
+        // void packet_callback(const Handshake2GkcPacket& packet);
+        // void packet_callback(const GetFirmwareVersionGkcPacket& packet);
+        // void packet_callback(const FirmwareVersionGkcPacket& packet);
+        // void packet_callback(const ResetRTCGkcPacket& packet);
+        // void packet_callback(const HeartbeatGkcPacket& packet);
+        // void packet_callback(const ConfigGkcPacket& packet);
+        // void packet_callback(const StateTransitionGkcPacket& packet);
+        // void packet_callback(const ControlGkcPacket& packet);
+        // void packet_callback(const SensorGkcPacket& packet);
+        // void packet_callback(const Shutdown1GkcPacket& packet);
+        // void packet_callback(const Shutdown2GkcPacket& packet);
+        // void packet_callback(const LogPacket& packet);
+        // void packet_callback(const RCControlGkcPacket& packet);
 
         // ILogger API
-        void SendLog(const LogPacket::Severity& severity, 
+        void SendLog(const Logger::Severity& severity, 
                     const std::string& what) override;
-        LogPacket::Severity m_Severity;
+        Logger::Severity m_Severity;
 
         // Watchable API
         void WatchdogCallback();
@@ -66,7 +63,6 @@ namespace tritonai::gkc {
         StateTransitionResult OnReinitialize(const GkcLifecycle& lastState) override;
 
     private:
-        CommManager m_Comm;
         Watchdog m_Watchdog;
         SensorReader m_SensorReader;
         ActuationController m_Actuation;

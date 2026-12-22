@@ -9,7 +9,6 @@
 
 #include "Mutex.h"
 #include "config.hpp"
-#include "tai_gokart_packet/gkc_packets.hpp"
 #include "Watchdog/watchable.hpp"
 #include "Tools/logger.hpp"
 #include <chrono>
@@ -35,7 +34,7 @@ namespace tritonai::gkc {
         * @brief Populates the sensor packet with readings
         * @param pkt Packet to populate with data
         */
-        virtual void PopulateReading(SensorGkcPacket& pkt) = 0;
+        // virtual void PopulateReading(SensorGkcPacket& pkt) = 0;
     };
 
     /**
@@ -65,9 +64,9 @@ namespace tritonai::gkc {
         * @brief Get the current sensor packet
         * @return Reference to the latest sensor readings
         */
-        const SensorGkcPacket& GetPacket() const { 
-            return m_Packet; 
-        }
+        // const SensorGkcPacket& GetPacket() const { 
+        //     return m_Packet; 
+        // }
         
         /**
         * @brief Set the polling interval
@@ -92,7 +91,7 @@ namespace tritonai::gkc {
 
     protected:
         ILogger* m_Logger;
-        SensorGkcPacket m_Packet{};
+        // SensorGkcPacket m_Packet{};
         std::vector<ISensorProvider*> m_Providers{};
         Mutex m_ProvidersLock;
         std::chrono::milliseconds m_PollInterval{SEND_SENSOR_INTERVAL_MS};

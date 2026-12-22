@@ -15,14 +15,14 @@ namespace tritonai::gkc {
 
     ActuationController::ActuationController(ILogger* logger) : m_Logger(logger) {
         InitializeCan();
-        m_Logger->SendLog(LogPacket::Severity::INFO, "ActuationController initialized with CAN callbacks");
+        m_Logger->SendLog(Logger::Severity::INFO, "ActuationController initialized with CAN callbacks");
     }
 
     void ActuationController::SetThrottleCmd(float cmd) {
         cmd = ActuationController::Clamp(cmd, THROTTLE_MAX_FORWARD_SPEED, -1.0f*THROTTLE_MAX_REVERSE_SPEED);
         // float wheelRpm = cmd / WHEEL_CIRCUMFERENCE_M * 60.0;
         // float speedToErpm = cmd * NUM_MOTOR_POLES * GEAR_RATIO / WHEEL_CIRCUMFERENCE_M * 60.0;
-        // m_Logger->SendLog(LogPacket::Severity::DEBUG, "Setting throttle command: " + std::to_string(cmd) + " m/s, Wheel RPM: " + std::to_string(wheelRpm) + ", ERPM: " + std::to_string(speedToErpm));
+        // m_Logger->SendLog(Logger::Severity::DEBUG, "Setting throttle command: " + std::to_string(cmd) + " m/s, Wheel RPM: " + std::to_string(wheelRpm) + ", ERPM: " + std::to_string(speedToErpm));
         CommCanSetSpeed(cmd);
     }
 
@@ -35,7 +35,7 @@ namespace tritonai::gkc {
         // Log the command for steering PID tuning
         // float motorAngle = cmd * STEERING_RATIO + ENCODER_OFFSET;
         // float radToDeg = 180.0 / M_PI * motorAngle;
-        // m_Logger->SendLog(LogPacket::Severity::FATAL, "Set steering command: " + std::to_string(radToDeg) + "Deg");
+        // m_Logger->SendLog(Logger::Severity::FATAL, "Set steering command: " + std::to_string(radToDeg) + "Deg");
     }
 
     void ActuationController::SetBrakeCmd(float cmd) {

@@ -15,7 +15,7 @@
 // #define ENABLE_USB_PASSTHROUGH
 
 // Severity level for logging (messages below this level will be ignored)
-#define LOG_SEVERITY_THRESHOLD LogPacket::Severity::FATAL
+#define LOG_SEVERITY_THRESHOLD Logger::Severity::FATAL
 
 // ============================================================================
 // Communication Interfaces

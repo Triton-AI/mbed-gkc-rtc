@@ -7,9 +7,6 @@
 
 #include "Controller/controller.hpp"
 #include "config.h"
-#include "tai_gokart_packet/gkc_packets.hpp"
-#include "tai_gokart_packet/gkc_packet_utils.hpp"
-#include "tai_gokart_packet/version.hpp"
 #include <chrono>
 #include <iostream>
 
@@ -80,11 +77,9 @@ namespace tritonai::gkc {
     }
 
     void Controller::AgxHeartbeat() {
-        HeartbeatGkcPacket packet;
         std::string state;
         std::string oldState;
 
-        //TODO: (Moises) TEMP
         GkcStateMachine::Initialize();
 
         while(true) {
@@ -92,28 +87,27 @@ namespace tritonai::gkc {
 
             // Toggle LED and send heartbeat
             m_Led = !m_Led;
-            packet.rolling_counter++;
-            packet.state = GetState();
-            m_Comm.Send(packet);
+
+            // TODO: Add back heartback send functionality.
             this->IncCount();
 
             UpdateLights();
 
             // Log state changes
             switch(GetState()) {
-            case GkcLifecycle::Uninitialized:
+            case GkcLifecycle::UNINITIALIZED:
                 state = "Uninitialized";
                 break;
-            case GkcLifecycle::Initializing:
+            case GkcLifecycle::INITIALIZING:
                 state = "Initializing";
                 break;
-            case GkcLifecycle::Inactive:
+            case GkcLifecycle::INACTIVE:
                 state = "Inactive";
                 break;
-            case GkcLifecycle::Active:
+            case GkcLifecycle::ACTIVE:
                 state = "Active";
                 break;
-            case GkcLifecycle::Emergency:
+            case GkcLifecycle::EMERGENCY:
                 state = "Emergency";
                 break;
             default:
@@ -123,7 +117,7 @@ namespace tritonai::gkc {
 
             if(state != oldState) {
                 oldState = state;
-                SendLog(LogPacket::Severity::WARNING, "Controller state: " + state);
+                SendLog(Logger::Severity::WARNING, "Controller state: " + state);
             }
 
             // Calculate timing and sleep
@@ -134,7 +128,7 @@ namespace tritonai::gkc {
                 ThisThread::sleep_for(sleepTime);
             } else {
                 if (loopDuration.count() > 110) {
-                    SendLog(LogPacket::Severity::WARNING, 
+                    SendLog(Logger::Severity::WARNING, 
                             "Heartbeat loop took " + std::to_string(loopDuration.count()) + "ms (>100ms target)");
                 }
                 ThisThread::sleep_for(std::chrono::milliseconds(1));
@@ -143,15 +137,15 @@ namespace tritonai::gkc {
     }
 
     void Controller::OnRcDisconnect() {
-        SendLog(LogPacket::Severity::INFO, "Controller heartbeat lost");
+        SendLog(Logger::Severity::INFO, "Controller heartbeat lost");
         m_RcConnected = false;
 
-        if(GetState() != GkcLifecycle::Active) {
-            SendLog(LogPacket::Severity::INFO, "Controller is not active, ignoring RC controller heartbeat lost");
+        if(GetState() != GkcLifecycle::ACTIVE) {
+            SendLog(Logger::Severity::INFO, "Controller is not active, ignoring RC controller heartbeat lost");
             return;
         }
 
-        SendLog(LogPacket::Severity::FATAL, "RC controller heartbeat lost");
+        SendLog(Logger::Severity::FATAL, "RC controller heartbeat lost");
         SetActuationValues(0.0, 0.0, EMERGENCY_BRAKE_PRESSURE); // Set the actuation values to stop the car
         EmergencyStop();
     }
@@ -161,11 +155,10 @@ namespace tritonai::gkc {
         Watchable(DEFAULT_CONTROLLER_POLL_INTERVAL_MS, DEFAULT_CONTROLLER_POLL_LOST_TOLERANCE_MS, "Controller"),
         GkcStateMachine(),
         m_Severity(LOG_SEVERITY_THRESHOLD),
-        m_Comm(this, this),
         m_Watchdog(DEFAULT_WD_INTERVAL_MS, DEFAULT_WD_MAX_INACTIVITY_MS, DEFAULT_WD_WAKEUP_INTERVAL_MS, this),
         m_SensorReader(this),
         m_Actuation(this),
-        m_RcController(this, this),
+        m_RcController(this),
         m_BrakePressureSensor(this),
         m_CanSensorProvider(this),
         m_RcHeartbeat(DEFAULT_RC_HEARTBEAT_INTERVAL_MS, DEFAULT_RC_HEARTBEAT_LOST_TOLERANCE_MS, "RCControllerHeartBeat")
@@ -176,7 +169,6 @@ namespace tritonai::gkc {
 
         // Add all objects to the watchlist
         m_Watchdog.AddToWatchlist(this);
-        m_Watchdog.AddToWatchlist(&m_Comm);
         m_Watchdog.AddToWatchlist(&m_SensorReader);
         m_Watchdog.AddToWatchlist(&m_RcController);
 
@@ -188,223 +180,33 @@ namespace tritonai::gkc {
         m_SensorReader.RegisterProvider(&m_BrakePressureSensor);
         m_SensorReader.RegisterProvider(&m_CanSensorProvider);
 
-        SendLog(LogPacket::Severity::INFO, "Controller initialized");
+        SendLog(Logger::Severity::INFO, "Controller initialized");
     }
 
     void Controller::WatchdogCallback() {
-        SendLog(LogPacket::Severity::FATAL, "Controller watchdog trigger");
+        SendLog(Logger::Severity::FATAL, "Controller watchdog trigger");
         NVIC_SystemReset();
     }
 
     // ILogger API IMPLEMENTATION
     // TODO: SendLog partially implemented, complete the implementation
-    void Controller::SendLog(const LogPacket::Severity& severity, const std::string& what) {
-        if(severity == LogPacket::Severity::FATAL && m_Severity <= severity)
+    void Controller::SendLog(const Logger::Severity& severity, const std::string& what) {
+        if(severity == Logger::Severity::FATAL && m_Severity <= severity)
             std::cerr << "Fatal: " << what << std::endl;
-        else if(severity == LogPacket::Severity::ERROR && m_Severity <= severity)
+        else if(severity == Logger::Severity::ERROR && m_Severity <= severity)
             std::cerr << "Error: " << what << std::endl;
-        else if(severity == LogPacket::Severity::WARNING && m_Severity <= severity)
+        else if(severity == Logger::Severity::WARNING && m_Severity <= severity)
             std::cerr << "Warning: " << what << std::endl;
-        else if(severity == LogPacket::Severity::INFO && m_Severity <= severity)
+        else if(severity == Logger::Severity::INFO && m_Severity <= severity)
             std::cout << "Info: " << what << std::endl;
-        else if(severity == LogPacket::Severity::DEBUG && m_Severity <= severity)
+        else if(severity == Logger::Severity::DEBUG && m_Severity <= severity)
             std::cout << "Debug: " << what << std::endl;
-    }
-
-    // PACKET CALLBACKS API IMPLEMENTATION
-    void Controller::packet_callback(const Handshake1GkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "Handshake1GkcPacket received");
-        Handshake2GkcPacket response;
-        response.seq_number = packet.seq_number + 1;
-        m_Comm.Send(response);
-    }
-
-    void Controller::packet_callback(const Handshake2GkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "Handshake2GkcPacket received, should not happen, ignoring.");
-    }
-
-    void Controller::packet_callback(const GetFirmwareVersionGkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "GetFirmwareVersionGkcPacket received");
-        FirmwareVersionGkcPacket response;
-        response.major = GkcPacketLibVersion::MAJOR;
-        response.minor = GkcPacketLibVersion::MINOR;
-        response.patch = GkcPacketLibVersion::PATCH;
-        m_Comm.Send(response);
-    }
-
-    void Controller::packet_callback(const FirmwareVersionGkcPacket& packet) {
-        SendLog(LogPacket::Severity::INFO, "FirmwareVersionGkcPacket received, should not happen, ignoring.");
-    }
-
-    void Controller::packet_callback(const ResetRTCGkcPacket& packet) {
-        SendLog(LogPacket::Severity::FATAL, "ResetRTCGkcPacket received");
-        NVIC_SystemReset();
-    }
-
-    void Controller::packet_callback(const HeartbeatGkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "HeartbeatGkcPacket received");
-    }
-
-    void Controller::packet_callback(const ConfigGkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "ConfigGkcPacket received");
-    }
-
-    void Controller::packet_callback(const StateTransitionGkcPacket& packet) {
-        SendLog(LogPacket::Severity::INFO, "StateTransitionGkcPacket received");
-
-        switch(packet.requested_state) {
-        case GkcLifecycle::Uninitialized:
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Uninitialized");
-            EmergencyStop();
-            break;
-        case GkcLifecycle::Initializing:
-            SendLog(LogPacket::Severity::INFO, "Controller asked to transition to Initializing, ignoring");
-            break;
-        case GkcLifecycle::Inactive:
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Inactive");
-            if(GetState() == GkcLifecycle::Uninitialized)
-                Initialize();
-            else if(GetState() == GkcLifecycle::Active)
-                GkcStateMachine::Deactivate();
-            break;
-        case GkcLifecycle::Active:
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Active");
-            GkcStateMachine::Activate();
-            break;
-        case GkcLifecycle::Emergency:
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Emergency");
-            EmergencyStop();
-            break;
-        default:
-            SendLog(LogPacket::Severity::ERROR, "Controller asked to transition to unknown state, ignoring");
-            break;
-        }
-    }
-
-    // TODO: Implement the control packet callback, partially done
-    void Controller::packet_callback(const ControlGkcPacket& packet) {
-        SendLog(LogPacket::Severity::INFO, "ControlGkcPacket received");
-        if(GetState() != GkcLifecycle::Active) {
-            SendLog(LogPacket::Severity::INFO, "Controller is not active, ignoring ControlGkcPacket");
-            return;
-        }
-
-        if(m_RcCommanding) {
-            SendLog(LogPacket::Severity::WARNING, "RC is commanding, ignoring ControlGkcPacket");
-            return;
-        }
-
-        SendLog(LogPacket::Severity::DEBUG, "ControlGkcPacket received: throttle: " + 
-                std::to_string((int)(packet.throttle * 100)) + "%, " +
-                "steering: " + std::to_string((int)(packet.steering * 100)) + "%, " +
-                "brake: " + std::to_string((int)(packet.brake * 100)) + "%");
-
-        SetActuationValues(packet.throttle, packet.steering, packet.brake);
-    }
-
-    // TODO: Implement the sensor packet callback
-    void Controller::packet_callback(const SensorGkcPacket& packet) {
-        SendLog(LogPacket::Severity::DEBUG, "SensorGkcPacket received");
-
-        SendLog(LogPacket::Severity::INFO, 
-            "Current brake pressure: " + std::to_string(packet.values.brake_pressure) + " PSI");
-    }
-
-    // TODO: Implement the shutdown1 packet callbacks
-    void Controller::packet_callback(const Shutdown1GkcPacket& packet) {
-        SendLog(LogPacket::Severity::INFO, "Shutdown1GkcPacket received");
-    }
-
-    // TODO: Implement the shutdown2 packet callbacks
-    void Controller::packet_callback(const Shutdown2GkcPacket& packet) {
-        SendLog(LogPacket::Severity::INFO, "Shutdown2GkcPacket received");
-    }
-
-    // TODO: Implement the log packet callback
-    void Controller::packet_callback(const LogPacket& packet) {
-        SendLog(packet.level, packet.what);
-    }
-
-    void Controller::packet_callback(const RCControlGkcPacket& packet) {
-        m_RcHeartbeat.IncCount();
-        m_RcConnected = true;
-
-        // Update light tower state based on emergency stop status
-        m_EmergencyActive = !packet.is_active;
-
-        // Update autonomy mode for light system
-        m_CurrentAutonomyMode = packet.autonomy_mode;
-
-        if (GetState() == GkcLifecycle::Uninitialized) {
-            SendLog(LogPacket::Severity::WARNING, "Controller is uninitialized, ignoring RCControlGkcPacket");
-            return;
-        }
-
-        if(!packet.is_active && GetState() != GkcLifecycle::Inactive) {
-            SendLog(LogPacket::Severity::FATAL, "RCControlGkcPacket is not active, calling EmergencyStop()");
-            SetActuationValues(0.0, 0.0, packet.brake);
-            EmergencyStop();
-            return;
-        }
-
-        if(!packet.is_active && GetState() == GkcLifecycle::Inactive) {
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Inactive");
-            SetActuationValues(0.0, 0.0, packet.brake);
-            return;
-        }
-
-        if(packet.is_active && GetState() == GkcLifecycle::Inactive) {
-            SendLog(LogPacket::Severity::INFO, "Controller transitioning to Active");
-            GkcStateMachine::Activate();
-            return;
-        }
-
-        if(packet.autonomy_mode == AUTONOMOUS) {
-            m_RcCommanding = false;
-            SendLog(LogPacket::Severity::DEBUG, "RCControlGkcPacket is in autonomous mode, ignoring");
-            return;
-        }
-
-        // If throttle, steering, and brake are zero, then the RC is not commanding
-        if(packet.throttle == 0.0 && packet.steering == 0.0 && packet.brake == 0.0) {
-            m_RcCommanding = packet.autonomy_mode == AutonomyMode::MANUAL;
-            if(!m_RcCommanding)
-                return;
-        }
-
-        if(packet.autonomy_mode == AutonomyMode::AUTONOMOUS_OVERRIDE || 
-        packet.autonomy_mode == AutonomyMode::MANUAL) {
-            m_RcCommanding = true;
-            m_LastRcCommand = std::chrono::steady_clock::now();
-        }
-
-        SendLog(LogPacket::Severity::INFO, 
-            "RCControlGkcPacket received: throttle: " + std::to_string((int)(packet.throttle * 100)) + "%, " +
-            "steering: " + std::to_string((int)(packet.steering * 100)) + "%, " +
-            "brake: " + std::to_string((int)(packet.brake * 100)) + "%, " +
-            "autonomy_mode: " + std::to_string(packet.autonomy_mode) + ", " +
-            "is_active: " + std::to_string(packet.is_active));
-
-        float throttleSpeed = 0.0;
-
-        if(packet.throttle > 0.0)
-            throttleSpeed = packet.throttle * RC_MAX_SPEED_FORWARD; 
-        else if(packet.throttle < 0.0)
-            throttleSpeed = packet.throttle * RC_MAX_SPEED_REVERSE; 
-
-        SetActuationValues(throttleSpeed, packet.steering, packet.brake);
-
-        if(packet.autonomy_mode == AutonomyMode::AUTONOMOUS || 
-           packet.autonomy_mode == AutonomyMode::AUTONOMOUS_OVERRIDE)
-            if((m_LastRcCommand - std::chrono::steady_clock::now()) > 
-            std::chrono::milliseconds(RC_TAKEOVER_INTERVAL_MS))
-                m_RcCommanding = false;
     }
 
     // GkcStateMachine API IMPLEMENTATION
     // TODO: Implement on_initialize
     StateTransitionResult Controller::OnInitialize(const GkcLifecycle& lastState) {
-        SendLog(LogPacket::Severity::INFO, "Controller initializing");
+        SendLog(Logger::Severity::INFO, "Controller initializing");
         m_Watchdog.Arm();
         SetActuationValues(0.0, 0.0, EMERGENCY_BRAKE_PRESSURE);
 
@@ -413,7 +215,7 @@ namespace tritonai::gkc {
 
     // TODO: Implement on_deactivate
     StateTransitionResult Controller::OnDeactivate(const GkcLifecycle& lastState) {
-        SendLog(LogPacket::Severity::INFO, "Controller deactivating");
+        SendLog(Logger::Severity::INFO, "Controller deactivating");
         m_ThrottleVescDisable = 1;
         m_SteeringVescDisable = 1;
         return StateTransitionResult::SUCCESS;
@@ -421,7 +223,7 @@ namespace tritonai::gkc {
 
     // TODO: Implement on_activate
     StateTransitionResult Controller::OnActivate(const GkcLifecycle& lastState) {
-        SendLog(LogPacket::Severity::INFO, "Controller activating");
+        SendLog(Logger::Severity::INFO, "Controller activating");
         m_ThrottleVescDisable = 0;
         m_SteeringVescDisable = 0;
         return StateTransitionResult::SUCCESS;
@@ -429,7 +231,7 @@ namespace tritonai::gkc {
 
     // TODO: Implement on_emergency_stop
     StateTransitionResult Controller::OnEmergencyStop(const GkcLifecycle& lastState) {
-        SendLog(LogPacket::Severity::INFO, "Controller emergency stopping");
+        SendLog(Logger::Severity::INFO, "Controller emergency stopping");
         SetActuationValues(0.0, 0.0, EMERGENCY_BRAKE_PRESSURE);
         m_ThrottleVescDisable = 1;
         m_SteeringVescDisable = 1;
@@ -439,7 +241,7 @@ namespace tritonai::gkc {
 
     // TODO: Implement on_reinitialize
     StateTransitionResult Controller::OnReinitialize(const GkcLifecycle& lastState) {
-        SendLog(LogPacket::Severity::INFO, "Controller reinitializing");
+        SendLog(Logger::Severity::INFO, "Controller reinitializing");
         SetActuationValues(0.0, 0.0, EMERGENCY_BRAKE_PRESSURE);
         m_ThrottleVescDisable = 0;
         m_SteeringVescDisable = 0;
@@ -449,8 +251,8 @@ namespace tritonai::gkc {
     }
 
     void Controller::SetActuationValues(float throttle, float steering, float brake) {
-        if(GetState() != GkcLifecycle::Active) {
-            SendLog(LogPacket::Severity::INFO, "Controller is not active, ignoring SetActuationValues");
+        if(GetState() != GkcLifecycle::ACTIVE) {
+            SendLog(Logger::Severity::INFO, "Controller is not active, ignoring SetActuationValues");
             m_Actuation.FullRelRevCurrentBrake();
             m_Actuation.SetBrakeCmd(brake);
             m_Actuation.SetSteeringCmd(0.0);
@@ -463,17 +265,11 @@ namespace tritonai::gkc {
     }
 
     void Controller::SensorSendThreadImpl() {
-        SendLog(LogPacket::Severity::INFO, "Sensor send thread started with " + 
+        SendLog(Logger::Severity::INFO, "Sensor send thread started with " + 
                 std::to_string(SEND_SENSOR_INTERVAL_MS) + "ms interval");
 
         while(true) {
-            const SensorGkcPacket& sensorPacket = m_SensorReader.GetPacket();
-            m_Comm.Send(sensorPacket);
-
-            SendLog(LogPacket::Severity::DEBUG, 
-                    "Sensor packet - Steering: " + std::to_string(sensorPacket.values.steering_angle_rad) + 
-                    " rad, Speed: " + std::to_string(sensorPacket.values.wheel_speed_rl) + " m/s" +
-                    ", Brake Pressure: " + std::to_string(sensorPacket.values.brake_pressure) + " PSI");
+            // TODO: Add back sensor packet sending functionality.
 
             ThisThread::sleep_for(std::chrono::milliseconds(SEND_SENSOR_INTERVAL_MS));
         }

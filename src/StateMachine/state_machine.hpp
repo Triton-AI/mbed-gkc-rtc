@@ -8,9 +8,16 @@
 #pragma once
 
 #include "mbed.h"
-#include "tai_gokart_packet/gkc_packet_utils.hpp"
 
 namespace tritonai::gkc {
+
+    enum GkcLifecycle {
+        UNINITIALIZED = 0,
+        INITIALIZING = 1,
+        INACTIVE = 2,
+        ACTIVE = 3,
+        EMERGENCY = 4
+    };
 
     // The possible results of a state transition
     enum StateTransitionResult {
@@ -46,7 +53,7 @@ namespace tritonai::gkc {
         virtual StateTransitionResult OnReinitialize(const GkcLifecycle& lastState) = 0;
 
     private:
-        GkcLifecycle m_State{GkcLifecycle::Uninitialized};
+        GkcLifecycle m_State{GkcLifecycle::UNINITIALIZED};
         void CommonChecks();
         DigitalOut m_Led{LED3, 0};
     };
